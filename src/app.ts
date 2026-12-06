@@ -19,7 +19,7 @@ app.disable("x-powered-by")
 app.use(
     cors({
         //todo: move to .env file yeh env se aani chahiye
-        origin: ["http://localhost:5173"],
+        origin: ["http://localhost:5173", "http://localhost:3000"],
         credentials: true,
     }),
 )
