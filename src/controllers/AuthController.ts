@@ -7,6 +7,7 @@ import { validationResult } from "express-validator"
 import createHttpError from "http-errors"
 import type { CredentialService } from "../services/CredentialService.js"
 import type { TokenService } from "../services/TokenService.js"
+import type { User } from "../entities/User.js"
 import { Roles } from "../constants/index.js"
 
 interface RegisterUserRequest extends Request {
@@ -23,6 +24,17 @@ export class AuthController {
         private credentialService: CredentialService,
         private tokenService: TokenService,
     ) {}
+
+    /** Build JWT claims including customer profile fields expected by downstream services. */
+    private buildJwtPayload(user: User): JwtPayload {
+        return {
+            sub: String(user.id),
+            firstName: user.firstname,
+            lastName: user.lastname,
+            email: user.email,
+            role: user.role,
+        }
+    }
 
     async register(
         req: RegisterUserRequest,
@@ -52,11 +64,7 @@ export class AuthController {
             })
             this.logger.info(`User has been registered with ID: ${user.id}`)
 
-            const payload: JwtPayload = {
-                sub: String(user.id),
-                email: user.email,
-                role: user.role,
-            }
+            const payload = this.buildJwtPayload(user)
 
             const accessToken = this.tokenService.generateAccessToken(payload)
             const newRefreshToken =
@@ -133,11 +141,7 @@ export class AuthController {
 
             this.logger.info(`User has been logged in with ID: ${user.id}`)
 
-            const payload: JwtPayload = {
-                sub: String(user.id),
-                email: user.email,
-                role: user.role,
-            }
+            const payload = this.buildJwtPayload(user)
 
             const accessToken = this.tokenService.generateAccessToken(payload)
             const newRefreshToken =
@@ -175,13 +179,6 @@ export class AuthController {
 
     async refresh(req: AuthRequest, res: Response, next: NextFunction) {
         try {
-            const payload: JwtPayload = {
-                sub: req.auth.sub,
-                role: req.auth.role,
-            }
-
-            const accessToken = this.tokenService.generateAccessToken(payload)
-
             const user = await this.userService.findById(Number(req.auth.sub))
             if (!user) {
                 const error = createHttpError(
@@ -191,6 +188,9 @@ export class AuthController {
                 next(error)
                 return
             }
+
+            const payload = this.buildJwtPayload(user)
+            const accessToken = this.tokenService.generateAccessToken(payload)
             //persist the refresh token
             const newRefreshToken =
                 await this.tokenService.persistRefreshToken(user)
