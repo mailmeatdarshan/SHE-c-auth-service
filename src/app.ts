@@ -10,16 +10,21 @@ import authRouter from "./routes/auth.js"
 import userRouter from "./routes/user.js"
 import cookieParser from "cookie-parser"
 import cors from "cors"
+import { Config } from "./config/index.js"
 import "reflect-metadata"
 
 const app = express()
 
 app.disable("x-powered-by")
 
+const ALLOWED_DOMAINS = [
+    Config.FRONTEND_CLIENT_UI || "http://localhost:3000",
+    Config.FRONTEND_ADMIN_UI || "http://localhost:5173",
+].filter(Boolean)
+
 app.use(
     cors({
-        //todo: move to .env file yeh env se aani chahiye
-        origin: ["http://localhost:5173", "http://localhost:3000"],
+        origin: ALLOWED_DOMAINS,
         credentials: true,
     }),
 )
