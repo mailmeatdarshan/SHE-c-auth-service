@@ -21,6 +21,7 @@ const {
     PRIVATE_KEY,
     FRONTEND_CLIENT_UI,
     FRONTEND_ADMIN_UI,
+    MAIN_DOMAIN,
 } = process.env
 
 export const Config = {
@@ -36,4 +37,5 @@ export const Config = {
     PRIVATE_KEY,
     FRONTEND_CLIENT_UI,
     FRONTEND_ADMIN_UI,
+    MAIN_DOMAIN,
 }

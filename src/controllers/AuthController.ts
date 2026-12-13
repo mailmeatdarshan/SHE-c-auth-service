@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from "express"
+import type { CookieOptions, NextFunction, Request, Response } from "express"
 import type { UserService } from "../services/UserService.js"
 import type { JwtPayload } from "jsonwebtoken"
 import type { AuthRequest, LoginUserData, UserData } from "../types/index.js"
@@ -9,6 +9,7 @@ import type { CredentialService } from "../services/CredentialService.js"
 import type { TokenService } from "../services/TokenService.js"
 import type { User } from "../entities/User.js"
 import { Roles } from "../constants/index.js"
+import { Config } from "../config/index.js"
 
 interface RegisterUserRequest extends Request {
     body: UserData
@@ -25,7 +26,6 @@ export class AuthController {
         private tokenService: TokenService,
     ) {}
 
-    /** Build JWT claims including customer profile fields expected by downstream services. */
     private buildJwtPayload(user: User): JwtPayload {
         return {
             sub: String(user.id),
@@ -34,6 +34,35 @@ export class AuthController {
             email: user.email,
             role: user.role,
         }
+    }
+
+    private getBaseCookieOptions(): CookieOptions {
+        const domain = Config.MAIN_DOMAIN?.trim()
+        return {
+            ...(domain && domain !== "localhost" && domain !== "127.0.0.1"
+                ? { domain }
+                : {}),
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+        }
+    }
+
+    private setAuthCookies(
+        res: Response,
+        accessToken: string,
+        refreshToken: string,
+    ): void {
+        const baseOptions = this.getBaseCookieOptions()
+
+        res.cookie("accessToken", accessToken, {
+            ...baseOptions,
+            maxAge: 15 * 60 * 1000, // 15 minutes
+        })
+        res.cookie("refreshToken", refreshToken, {
+            ...baseOptions,
+            maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        })
     }
 
     async register(
@@ -74,18 +103,7 @@ export class AuthController {
                 String(newRefreshToken.id),
             )
 
-            res.cookie("accessToken", accessToken, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "strict",
-                maxAge: 15 * 60 * 1000, // 15 minutes
-            })
-            res.cookie("refreshToken", refreshToken, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "strict",
-                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-            })
+            this.setAuthCookies(res, accessToken, refreshToken)
 
             res.status(201).json({ id: user.id })
         } catch (err) {
@@ -151,18 +169,7 @@ export class AuthController {
                 String(newRefreshToken.id),
             )
 
-            res.cookie("accessToken", accessToken, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "strict",
-                maxAge: 15 * 60 * 1000, // 15 minutes
-            })
-            res.cookie("refreshToken", refreshToken, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "strict",
-                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-            })
+            this.setAuthCookies(res, accessToken, refreshToken)
 
             res.status(200).json({ id: user.id })
         } catch (err) {
@@ -205,18 +212,7 @@ export class AuthController {
                 String(newRefreshToken.id),
             )
 
-            res.cookie("accessToken", accessToken, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "strict",
-                maxAge: 15 * 60 * 1000, // 15 minutes
-            })
-            res.cookie("refreshToken", refreshToken, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "strict",
-                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-            })
+            this.setAuthCookies(res, accessToken, refreshToken)
 
             res.status(200).json({ id: user.id })
         } catch (err) {
@@ -230,8 +226,9 @@ export class AuthController {
         try {
             await this.tokenService.deleteRefreshToken(Number(req.auth.jti))
 
-            res.clearCookie("accessToken")
-            res.clearCookie("refreshToken")
+            const baseOptions = this.getBaseCookieOptions()
+            res.clearCookie("accessToken", baseOptions)
+            res.clearCookie("refreshToken", baseOptions)
 
             this.logger.info("User has been logged out", { id: req.auth.sub })
             this.logger.info("Refresh token has been deleted", {
